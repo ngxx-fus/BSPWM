@@ -1,6 +1,6 @@
 # Display configuration for Helper-DisplaySwitching
 DISP/MODE=2                   # Active mode (0: PC screen only, 1: Duplicate, 2: Extend, 3: Second screen only)
-DISP/PROFILE=0                # Active Extend profile index (0, 1, 2, ...)
+DISP/PROFILE=2                # Active Extend profile index (0, 1, 2, ...)
 
 # Display information
 DISP/NUM=4                    # Number of listed displays

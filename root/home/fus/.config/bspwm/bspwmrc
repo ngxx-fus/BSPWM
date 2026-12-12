@@ -65,6 +65,7 @@ bspc rule -a Screenkey manage=off
 # Window management rules migrated from Openbox
 bspc rule -a copyq                      state=floating rectangle=544x465+1293+365 center=off
 bspc rule -a Gsimplecal                 state=floating manage=off
+bspc rule -a flameshot                  state=floating center=on
 bspc rule -a pavucontrol                state=floating rectangle=950x650+0+0 center=on
 bspc rule -a "Free Download Manager"    state=floating rectangle=950x650+0+0 center=on
 bspc rule -a Blueman-manager            state=floating rectangle=950x650+0+0 center=on
@@ -88,6 +89,7 @@ pgrep -x pipewire-pulse > /dev/null     || /usr/bin/pipewire-pulse &
 pgrep -x wireplumber > /dev/null        || /usr/bin/wireplumber &
 
 # Launch core daemons once
+pgrep -x xsettingsd > /dev/null        || /usr/bin/xsettingsd &
 pgrep -x lxpolkit > /dev/null           || /usr/bin/lxpolkit &
 pgrep -x fcitx5 > /dev/null             || /usr/bin/fcitx5 -d &
 pgrep -x dunst > /dev/null              || /usr/bin/dunst -config $DOT_CONF/bspwm/dunst/dunstrc &

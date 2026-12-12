@@ -69,6 +69,7 @@ git-2.56.1_1
 github-cli-2.107.0_1
 glib-devel-2.88.3_1
 gnome-calculator-50.0_1
+gnome-keyring-48.0_1
 gperf-3.3_1
 graphviz-16.1.1_1
 grub-i386-efi-2.12_2

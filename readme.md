@@ -375,6 +375,39 @@ Modifier Key: **`Super`** (Windows key).
   - System files copied to `/etc/` or `/usr/` are restored as `root:root`.
   - When backing up to `root/`, all files are normalized to user ownership to enable normal Git operations without needing `sudo`.
 
+## GNOME Keyring and Persistent Credentials on Linux
+
+Many Linux desktop applications use the **Secret Service API** over the user's D-Bus session to securely store passwords, tokens, or encryption keys. GNOME Keyring is one implementation of this service.
+
+Installing GNOME Keyring does not always mean that a usable keyring is ready. In a minimal desktop session—especially one started with `startx`—the Secret Service may be missing from the D-Bus session, or its default collection may not yet exist or be unlocked. D-Bus activation can make the service respond even when no default collection is configured. Therefore, a successful `gdbus introspect` alone does not confirm that applications can save secrets.
+
+When secure storage is unavailable, an application configured to fail safely may keep credentials **in memory only** instead of writing them unencrypted. The user can stay signed in until the app exits, but must authenticate again after restarting.
+
+### Setup and verification
+
+Install GNOME Keyring and, if needed, `libsecret` using your distribution's package manager. Ensure your graphical session has a user D-Bus session. For example, when starting BSPWM with `startx`:
+
+```sh
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ]; then
+    exec dbus-run-session -- bspwm
+else
+    exec bspwm
+fi
+```
+
+If the default collection has not been initialized, create a temporary test item from a terminal:
+
+```sh
+secret-tool store --label='Secret Service test' app secret-service-test
+secret-tool lookup app secret-service-test
+secret-tool clear app secret-service-test
+```
+
+Enter a disposable test value when prompted—not a real account password. A successful lookup confirms that the service can store and retrieve secrets. The collection can also be checked with `ReadAlias default`; `/` means no default collection is configured.
+
+**Example — Zalux:** Zalux encrypts saved login data and stores its encryption key in Secret Service. If the service or default collection is unavailable, Zalux keeps the login in memory rather than saving credentials unencrypted. Once the keyring is available, a new login can be persisted and restored after restarting.
+
+
 ## Demo 
 
 ![Demo](imgs/Demo.png)

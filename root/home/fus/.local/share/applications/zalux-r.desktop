@@ -1,10 +1,9 @@
-# Managed by Zalux-R — ghi lại mỗi lần chạy; xoá file này để tắt.
 [Desktop Entry]
 Type=Application
 Name=Zalux
 GenericName=Zalo Client
 Comment=Nhắn tin Zalo trên Linux (Zalux-R)
-Exec=/tmp/.mount_zalux.ogchOb/usr/bin/zalux-r
+Exec=/home/fus/.local/bin/zalux.AppImage
 Icon=zalux-r
 Terminal=false
 Categories=Network;InstantMessaging;

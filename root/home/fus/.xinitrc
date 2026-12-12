@@ -34,10 +34,11 @@ export QT_IM_MODULE=fcitx
 export XMODIFIERS=@im=fcitx
 export MOZ_USE_XINPUT2=1
 export QT_QPA_PLATFORMTHEME=qt5ct
+export GTK_USE_PORTAL=1
 
 # Launch BSPWM inside a DBus session if not already active
 if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-run-session >/dev/null 2>&1; then
     exec /usr/bin/dbus-run-session bspwm
 else
-    exec /usr/bin/xsetroot
+    exec /usr/bin/bspwm
 fi

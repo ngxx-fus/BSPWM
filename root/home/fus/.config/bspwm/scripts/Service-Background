@@ -95,21 +95,27 @@ SetWallpaper() {
 
     # 2. Check if lockscreen rendering is enabled (defaulting to 0 if unset)
     if [ "${NO_LOCKSCREEN_RENDER:-0}" -ne 1 ]; then
-        # Cancel any previous unfinished lockscreen render job
-        if [[ -n "$RENDER_PID" ]] && kill -0 "$RENDER_PID" 2>/dev/null; then
-            pkill -P "$RENDER_PID" 2>/dev/null || true
-            kill "$RENDER_PID" 2>/dev/null || true
-        fi
+        local cache_tag="/tmp/last_betterlockscreen_img"
+        if [[ -f "$cache_tag" ]] && [[ "$(cat "$cache_tag" 2>/dev/null)" == "$target_img" ]]; then
+            echo "[=] Lockscreen cache already up to date for: ${target_img}"
+        else
+            # Cancel any previous unfinished lockscreen render job
+            if [[ -n "$RENDER_PID" ]] && kill -0 "$RENDER_PID" 2>/dev/null; then
+                pkill -P "$RENDER_PID" 2>/dev/null || true
+                kill "$RENDER_PID" 2>/dev/null || true
+            fi
 
-        # Render ONLY 'blur' effect (skipping 5 unused effects), with OpenCL disabled
-        # (MAGICK_OCL_DEVICE=OFF prevents Intel iGPU stalls/black flashes in picom/Xorg)
-        # and low CPU/IO priority so GUI remains completely smooth.
-        (
-            MAGICK_OCL_DEVICE=OFF MAGICK_THREAD_LIMIT=2 \
-                nice -n 19 /usr/local/bin/betterlockscreen -u "$target_img" --fx blur > /dev/null 2>&1
-            echo "[+] Applied blur-lockscreen: ${target_img}"
-        ) &
-        RENDER_PID=$!
+            # Render ONLY 'blur' effect (skipping 5 unused effects), with OpenCL disabled
+            # (MAGICK_OCL_DEVICE=OFF prevents Intel iGPU stalls/black flashes in picom/Xorg)
+            # and low CPU/IO priority so GUI remains completely smooth.
+            (
+                MAGICK_OCL_DEVICE=OFF MAGICK_THREAD_LIMIT=2 \
+                    nice -n 19 /usr/local/bin/betterlockscreen -u "$target_img" --fx blur > /dev/null 2>&1
+                echo "$target_img" > "$cache_tag"
+                echo "[+] Applied blur-lockscreen: ${target_img}"
+            ) &
+            RENDER_PID=$!
+        fi
     fi
 
     # No lock screen render is only able to skip one time

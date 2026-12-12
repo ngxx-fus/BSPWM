@@ -67,7 +67,7 @@ EventGroup_Battery() {
     #   $1 <---- handler.sh/$2
     #   $2 <---- handler.sh/$3
 
-    FILE_BATTERY_LOG="/tmp/.BatteryChargeMonitor/run.log"
+    FILE_BATTERY_LOG="/tmp/.battery_monitor_run.log"
     FILE_BATTERY_SRV="/home/fus/.config/bspwm/scripts/Helper-BatteryMonitor"
     $FILE_BATTERY_SRV "$1" "$2" "$3" >> ${FILE_BATTERY_LOG}
 

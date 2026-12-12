@@ -31,34 +31,41 @@ DISP/3/Primary=1
 
 # Profile information 
 
-PROFILE/0/DESC="Builtin+HDMI"
+PROFILE/0/DESC="Builtin - LEFT - HDMI"
 PROFILE/0/DISP/NUM=2          # Profile 0: For two monitors; HDMI-1/wxh/0x0; eDP-1/wxh/0x1920
 PROFILE/0/DISP/0/PosX=0       # Leave this blank if not used/undetected
 PROFILE/0/DISP/0/PosY=0       # Leave this blank if not used/undetected
 PROFILE/0/DISP/3/PosX=0       # Leave this blank if not used/undetected
-PROFILE/0/DISP/3/PosY=1920    # Leave this blank if not used/undetected
+PROFILE/0/DISP/3/PosY=1920       # Leave this blank if not used/undetected
 
-PROFILE/1/DESC="DP2+HDMI"
-PROFILE/1/DISP/NUM=2          # Profile 1: For two monitors; HDMI-1/wxh/0x0; DP-2/wxh/1080x0
-PROFILE/1/DISP/2/PosX=1080    # Leave this blank if not used/undetected
-PROFILE/1/DISP/2/PosY=0       # Leave this blank if not used/undetected
+PROFILE/1/DESC="Builtin - UNDER - HDMI"
+PROFILE/1/DISP/NUM=2          # Profile 0: For two monitors; HDMI-1/wxh/0x0; eDP-1/wxh/0x1920
+PROFILE/1/DISP/0/PosX=1200    # Leave this blank if not used/undetected
+PROFILE/1/DISP/0/PosY=0       # Leave this blank if not used/undetected
 PROFILE/1/DISP/3/PosX=0       # Leave this blank if not used/undetected
 PROFILE/1/DISP/3/PosY=0       # Leave this blank if not used/undetected
 
-PROFILE/2/DESC="Builtin+DP2+HDMI"
-PROFILE/2/DISP/NUM=3          # Profile 2: For three monitors; HDMI-1/wxh/0x0; DP-2/wxh/1080x0; eDP-1/wxh/0x1920
-PROFILE/2/DISP/0/PosX=0       # Leave this blank if not used/undetected
-PROFILE/2/DISP/0/PosY=0       # Leave this blank if not used/undetected
+PROFILE/2/DESC="DP2+HDMI"
+PROFILE/2/DISP/NUM=2          # Profile 1: For two monitors; HDMI-1/wxh/0x0; DP-2/wxh/1080x0
 PROFILE/2/DISP/2/PosX=1080    # Leave this blank if not used/undetected
-PROFILE/2/DISP/2/PosY=1920    # Leave this blank if not used/undetected
+PROFILE/2/DISP/2/PosY=0       # Leave this blank if not used/undetected
 PROFILE/2/DISP/3/PosX=0       # Leave this blank if not used/undetected
-PROFILE/2/DISP/3/PosY=1920    # Leave this blank if not used/undetected
+PROFILE/2/DISP/3/PosY=0       # Leave this blank if not used/undetected
 
-PROFILE/3/DESC="Builtin+DP1+HDMI"
-PROFILE/3/DISP/NUM=3          # Profile 3: For three monitors; HDMI-1/wxh/0x0; DP-1/wxh/1080x0; eDP-1/wxh/0x1920
+PROFILE/3/DESC="Builtin+DP2+HDMI"
+PROFILE/3/DISP/NUM=3          # Profile 2: For three monitors; HDMI-1/wxh/0x0; DP-2/wxh/1080x0; eDP-1/wxh/0x1920
 PROFILE/3/DISP/0/PosX=0       # Leave this blank if not used/undetected
 PROFILE/3/DISP/0/PosY=0       # Leave this blank if not used/undetected
-PROFILE/3/DISP/1/PosX=1080    # Leave this blank if not used/undetected
-PROFILE/3/DISP/1/PosY=1920    # Leave this blank if not used/undetected
+PROFILE/3/DISP/2/PosX=1080    # Leave this blank if not used/undetected
+PROFILE/3/DISP/2/PosY=1920    # Leave this blank if not used/undetected
 PROFILE/3/DISP/3/PosX=0       # Leave this blank if not used/undetected
 PROFILE/3/DISP/3/PosY=1920    # Leave this blank if not used/undetected
+
+PROFILE/4/DESC="Builtin+DP1+HDMI"
+PROFILE/4/DISP/NUM=3          # Profile 3: For three monitors; HDMI-1/wxh/0x0; DP-1/wxh/1080x0; eDP-1/wxh/0x1920
+PROFILE/4/DISP/0/PosX=0       # Leave this blank if not used/undetected
+PROFILE/4/DISP/0/PosY=0       # Leave this blank if not used/undetected
+PROFILE/4/DISP/1/PosX=1080    # Leave this blank if not used/undetected
+PROFILE/4/DISP/1/PosY=1920    # Leave this blank if not used/undetected
+PROFILE/4/DISP/3/PosX=0       # Leave this blank if not used/undetected
+PROFILE/4/DISP/3/PosY=1920    # Leave this blank if not used/undetected

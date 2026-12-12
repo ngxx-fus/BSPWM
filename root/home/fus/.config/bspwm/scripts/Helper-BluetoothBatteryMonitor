@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+
+# Helper-BluetoothBatteryMonitor
+# Monitors battery of connected Bluetooth devices (Keyboard, Mouse, Earphone)
+# Supports:
+#   - polybar mode (default or 'polybar'): prints compact icons + % for Polybar
+#   - notify mode ('notify'): triggers a Dunst notification with detailed battery stats
+
+SUGGESTED_LIST_KEYBOARD=(
+    ".*FUN60.*"
+    ".*[Ff][Uu][Nn]\s*60.*"
+    ".*[Kk]eyboard.*"
+)
+SUGGESTED_LIST_EARPHONE=(
+    ".*Enco\s*Buds3\s*Pro.*"
+    ".*[Bb][Uu][Dd]\s*.*"
+    ".*[Hh]eadset.*"
+    ".*[Hh]eadphone.*"
+    ".*[Ee]arphone.*"
+)
+SUGGESTED_LIST_MOUSE=(
+    ".*HyperWork\s*MS01M.*"
+    ".*[Mm][Oo][Uu][Ss][Ee].*"
+)
+
+# Match helper function
+matches_any() {
+    local str="$1"
+    shift
+    local patterns=("$@")
+    for pat in "${patterns[@]}"; do
+        if [[ "$str" =~ $pat ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Check if Bluetooth adapter is enabled
+if ! bluetoothctl show 2>/dev/null | grep -q "Powered: yes"; then
+    if [ "$1" = "notify" ]; then
+        notify-send -a "Bluetooth Battery" -u low -i bluetooth-disabled "Bluetooth" "Bluetooth is powered off"
+    fi
+    exit 0
+fi
+
+# Get all connected devices
+CONNECTED_DEVS=$(bluetoothctl devices Connected 2>/dev/null)
+if [ -z "$CONNECTED_DEVS" ]; then
+    if [ "$1" = "notify" ]; then
+        notify-send -a "Bluetooth Battery" -u low -i bluetooth "Bluetooth" "No connected devices found"
+    fi
+    exit 0
+fi
+
+# Arrays to store results
+declare -a DEV_NAMES
+declare -a DEV_ICONS
+declare -a DEV_BATS
+
+while read -r _ mac name; do
+    [ -z "$mac" ] && continue
+    
+    # Query battery from bluetoothctl
+    bat=$(bluetoothctl info "$mac" 2>/dev/null | grep "Battery Percentage" | awk -F'[()]' '{print $2}')
+    
+    # Fallback to upower
+    if [ -z "$bat" ]; then
+        upower_path=$(upower -e 2>/dev/null | grep -i "dev_${mac//:/_}")
+        if [ -n "$upower_path" ]; then
+            bat=$(upower -i "$upower_path" 2>/dev/null | grep "percentage:" | awk '{print $2}')
+        fi
+    fi
+    
+    # Determine icon based on device type
+    icon="󰂱" # Default BT device icon
+    if matches_any "$name" "${SUGGESTED_LIST_KEYBOARD[@]}"; then
+        icon="󰌌"
+    elif matches_any "$name" "${SUGGESTED_LIST_MOUSE[@]}"; then
+        icon="󰍽"
+    elif matches_any "$name" "${SUGGESTED_LIST_EARPHONE[@]}"; then
+        icon="󰋋"
+    fi
+    
+    DEV_NAMES+=("$name")
+    DEV_ICONS+=("$icon")
+    DEV_BATS+=("${bat:-N/A}")
+done <<< "$CONNECTED_DEVS"
+
+# Handle action
+if [ "$1" = "notify" ]; then
+    msg=""
+    for i in "${!DEV_NAMES[@]}"; do
+        msg+="${DEV_ICONS[$i]}  <b>${DEV_NAMES[$i]}</b>: ${DEV_BATS[$i]}\n"
+    done
+    # Use synchronous tag to replace prior notification cleanly
+    notify-send -a "Bluetooth Battery" -u low \
+        -h string:x-canonical-private-synchronous:bt-battery \
+        -i bluetooth "Bluetooth Battery Status" "$(echo -e "$msg")"
+else
+    # Polybar output mode
+    polybar_out=""
+    for i in "${!DEV_NAMES[@]}"; do
+        bat_val="${DEV_BATS[$i]}"
+        # Format battery color if low
+        bat_num="${bat_val%%%}"
+        if [[ "$bat_num" =~ ^[0-9]+$ ]] && [ "$bat_num" -le 20 ]; then
+            bat_str="%{F#ebf831}${bat_val}%{F-}"
+        else
+            bat_str="%{F#c5c8c6}${bat_val}%{F-}"
+        fi
+        
+        polybar_out+="%{F#50a5f5}${DEV_ICONS[$i]}%{F-} ${bat_str}  "
+    done
+    echo "${polybar_out%  }"
+fi

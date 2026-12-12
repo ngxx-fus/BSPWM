@@ -16,7 +16,7 @@ super + space
 
 # Launch file manager
 super + e
-	thunar
+	/home/fus/.local/bin/arke
 
 # Toggle clipboard manager (CopyQ)
 super + v

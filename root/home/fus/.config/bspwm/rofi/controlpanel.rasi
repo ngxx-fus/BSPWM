@@ -90,7 +90,7 @@ element.alternate.active {
 
 listview {
     columns:          2;  /* Show in a single column for clean alignment */
-    lines:            8;  /* Match total action items in power menu */
+    lines:            9;  /* Match total action items in power menu */
     padding:          8 10;
     fixed-height:     true;
     fixed-columns:    true;

@@ -109,3 +109,10 @@ source $ZSH/oh-my-zsh.sh
 source "/home/fus/.fus/UserAlias.sh"
 source /home/fus/.fus/ShellUtils.sh
 . "$HOME/.local/bin/env"
+
+# Added by CodeRabbit CLI installer
+export PATH="/home/fus/.local/bin:$PATH"
+
+export GTK_USE_PORTAL=1
+
+. "$HOME/.cargo/env"

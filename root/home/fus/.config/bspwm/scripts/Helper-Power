@@ -20,10 +20,47 @@ if [ ! -f "$ROFI_THEME" ]; then
     ROFI_THEME="$HOME/.config/bspwm/rofi/popup.rasi"
 fi
 
+# Media player controller helper via DBus (MPRIS) and xdotool / mpc fallback
+media_control() {
+    local action="$1"
+    local found=0
+    for player in $(dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply /org/freedesktop/DBus org.freedesktop.DBus.ListNames 2>/dev/null | grep -o 'org\.mpris\.MediaPlayer2\.[^"]*'); do
+        dbus-send --session --type=method_call --dest="$player" /org/mpris/MediaPlayer2 "org.mpris.MediaPlayer2.Player.$action" 2>/dev/null && found=1
+    done
+    if [ "$found" -eq 0 ]; then
+        case "$action" in
+            PlayPause)
+                xdotool key XF86AudioPlay 2>/dev/null || (command -v mpc >/dev/null && mpc toggle)
+                ;;
+            Next)
+                xdotool key XF86AudioNext 2>/dev/null || (command -v mpc >/dev/null && mpc next)
+                ;;
+            Previous)
+                xdotool key XF86AudioPrev 2>/dev/null || (command -v mpc >/dev/null && mpc prev)
+                ;;
+        esac
+    fi
+}
+
 # Define visual action entries using Nerd Font icons
 cancel="󰜺  Cancel"
+if [ "$(dunstctl is-paused 2>/dev/null)" = "true" ]; then
+    toggle_dnd="󰂛  Disable DnD"
+else
+    toggle_dnd="󰂛  Enable DnD"
+fi
 show_noti="󰂞  Show All Noti"
 clear_noti="󰂚  Clear All Noti"
+vol_up="󰝝  Volume Up (+5)"
+vol_down="󰝞  Volume Down (-5)"
+if [ "$(pamixer --get-mute 2>/dev/null)" = "true" ]; then
+    vol_mute="󰕾  Unmute Audio"
+else
+    vol_mute="󰝟  Mute Audio"
+fi
+media_play="󰐎  Play / Pause"
+media_prev="󰒮  Media: Previous"
+media_next="󰒭  Media: Next"
 mode_power="󰾆  Power Save"
 mode_perf="󰓅  Performance"
 sys_lock="󰌾  Lock"
@@ -34,8 +71,15 @@ sys_shutdown="󰐥  Shutdown"
 
 chosen=$(printf '%s\n' \
     "$cancel" \
+    "$toggle_dnd" \
     "$show_noti" \
     "$clear_noti" \
+    "$vol_up" \
+    "$vol_down" \
+    "$vol_mute" \
+    "$media_play" \
+    "$media_prev" \
+    "$media_next" \
     "$mode_power" \
     "$mode_perf" \
     "$sys_lock" \
@@ -54,6 +98,37 @@ case "$chosen" in
     "$clear_noti")
         # Close all active and displayed notification popups
         dunstctl close-all
+        ;;
+    "$toggle_dnd" | *[dD][nN][dD]*)
+        # Toggle Do Not Disturb mode via dunst
+        if [ "$(dunstctl is-paused 2>/dev/null)" = "true" ]; then
+            dunstctl set-paused false
+            notify-send -u low -i preferences-desktop-notification-bell "Do Not Disturb" "DnD Disabled (Notifications ON)"
+        else
+            dunstctl set-paused true
+            dunstctl close-all
+        fi
+        ;;
+    "$vol_up" | *+5* | *[vV]olume*[uU]p*)
+        /home/fus/.config/bspwm/scripts/Helper-ChangeVolume up 5
+        ;;
+    "$vol_down" | *-5* | *[vV]olume*[dD]own*)
+        /home/fus/.config/bspwm/scripts/Helper-ChangeVolume down 5
+        ;;
+    "$vol_mute" | *[mM]ute* | *[uU]nmute*)
+        /home/fus/.config/bspwm/scripts/Helper-ChangeVolume mute
+        ;;
+    "$media_play" | *[pP]lay* | *[pP]ause*)
+        media_control PlayPause
+        notify-send -u low -i media-playback-start "Media" "Play / Pause"
+        ;;
+    "$media_prev" | *[pP]rev*)
+        media_control Previous
+        notify-send -u low -i media-skip-backward "Media" "Previous track"
+        ;;
+    "$media_next" | *[nN]ext*)
+        media_control Next
+        notify-send -u low -i media-skip-forward "Media" "Next track"
         ;;
     "$mode_perf")
         # Apply performance profile via power-profiles-daemon

@@ -349,10 +349,17 @@ reload_desktop_env() {
     sleep 0.5
     log_debug "Reloading bspwm (bspc wm -r)"
     bspc wm -r
+    (
+        sleep 1
+        if ! pgrep -x picom > /dev/null; then
+            /usr/bin/picom --config /home/fus/.config/bspwm/picom/picom.conf -b &
+        fi
+    ) &
 }
 
 # Mode 0: PC screen only (Built-in only)
 apply_pc_only() {
+    pkill -x picom 2>/dev/null || true
     local cmd="xrandr"
     for out in "${ALL_MONITORS[@]}"; do
         if [[ "$out" != "$BUILTIN_OUT" ]]; then
@@ -361,9 +368,9 @@ apply_pc_only() {
     done
 
     if [[ -n "$BUILTIN_W" && -n "$BUILTIN_H" ]]; then
-        cmd="$cmd --output \"$BUILTIN_OUT\" --mode \"${BUILTIN_W}x${BUILTIN_H}\" --pos 0x0 --primary"
+        cmd="$cmd --output \"$BUILTIN_OUT\" --mode \"${BUILTIN_W}x${BUILTIN_H}\" --rate \"${BUILTIN_RATE:-60}\" --pos 0x0 --primary"
     else
-        cmd="$cmd --output \"$BUILTIN_OUT\" --auto --pos 0x0 --primary"
+        cmd="$cmd --output \"$BUILTIN_OUT\" --auto --rate \"${BUILTIN_RATE:-60}\" --pos 0x0 --primary"
     fi
 
     log_debug "Executing PC only: $cmd"
@@ -410,6 +417,7 @@ apply_duplicate() {
         [[ "$out" == "$pri_out" ]] && cmd="$cmd --primary"
     done
 
+    pkill -x picom 2>/dev/null || true
     log_debug "Executing Duplicate: $cmd"
     eval "$cmd"
     log_debug "Duplicate exit code: $?"
@@ -497,13 +505,14 @@ apply_extend_profile() {
         local py=$(ReadConfig "PROFILE/$prof_id/DISP/$d/PosY" 2>/dev/null)
 
         # PosX in config is row (vertical Y), PosY in config is col (horizontal X) -> xrandr --pos ${py}x${px}
-        cmd="$cmd --output \"$lbl\" --mode \"${w}x${h}\" --pos ${py}x${px}"
+        cmd="$cmd --output \"$lbl\" --mode \"${w}x${h}\" --rate \"${DISP_RATE[$d]:-60}\" --pos ${py}x${px}"
         if [[ "$d" == "$pri_id" ]]; then
             cmd="$cmd --primary"
         fi
-        log_debug "Profile $prof_id DISP/$d ($lbl): mode=${w}x${h} config_Pos(row=${px},col=${py}) -> xrandr_pos=${py}x${px} primary=$([[ $d == $pri_id ]] && echo yes || echo no)"
+        log_debug "Profile $prof_id DISP/$d ($lbl): mode=${w}x${h}@${DISP_RATE[$d]:-60}Hz config_Pos(row=${px},col=${py}) -> xrandr_pos=${py}x${px} primary=$([[ $d == $pri_id ]] && echo yes || echo no)"
     done
 
+    pkill -x picom 2>/dev/null || true
     log_debug "Executing Extend Profile $prof_id: $cmd"
     eval "$cmd" || {
         log_debug "Extend Profile $prof_id xrandr FAILED!"
@@ -582,7 +591,12 @@ apply_second_only() {
         mode_arg="--mode \"${target_w}x${target_h}\""
     fi
 
-    local cmd="xrandr --output \"$BUILTIN_OUT\" --off --output \"$ext_out\" $mode_arg --pos 0x0 --primary"
+    local rate_arg=""
+    if [[ -n "$target_rate" && "$target_rate" =~ ^[0-9]+$ ]]; then
+        rate_arg="--rate $target_rate"
+    fi
+
+    local cmd="xrandr --output \"$BUILTIN_OUT\" --off --output \"$ext_out\" $mode_arg $rate_arg --pos 0x0 --primary"
     
     # Turn off all other monitors
     for out in "${ALL_MONITORS[@]}"; do
@@ -591,6 +605,7 @@ apply_second_only() {
         fi
     done
 
+    pkill -x picom 2>/dev/null || true
     log_debug "Executing Second screen only: $cmd"
     eval "$cmd"
     log_debug "Second screen only exit code: $?"

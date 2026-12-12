@@ -42,6 +42,7 @@ A sleek, high-performance **bspwm** (Binary Space Partitioning Window Manager) d
 │   ├── Helper-DisplaySwitching  # Multi-monitor profile switcher (PC only, Duplicate, Extend, Second only)
 │   ├── Helper-Help              # Display system keybindings cheat sheet
 │   ├── Helper-Power             # Quick Menu / Power Menu (Shutdown, Reboot, Lock, etc.)
+│   ├── Helper-ThemeChange       # Select installed GTK themes consistently across GTK 3/4 and XSettings
 │   ├── Helper-ToggleTouchpad    # Enable / disable touchpad
 │   ├── Service-Background       # Set random or designated desktop wallpaper
 │   ├── Service-Polybar          # Polybar launch service script
@@ -126,12 +127,25 @@ Make sure the following packages are installed for full functionality:
 - **Status Bar & Menus**: `polybar`, `rofi`
 - **Compositor**: `picom`
 - **Notifications & Screen Locking**: `dunst`, `libnotify`, `betterlockscreen`, `xidlehook`
-- **Wallpaper & Theming**: `feh`, `pywal` (optional for `wallpaper-theme`)
+- **Wallpaper & Theming**: `feh`, `pywal` (optional for `wallpaper-theme`), `bash`, `gsettings`, `xsettingsd`
 - **Utilities & Daemons**: `copyq`, `skippy-xd`, `flameshot`, `thunar`, `fcitx5`, `brightnessctl`, `pamixer` / `pulseaudio-utils` / `pactl`, `power-profiles-daemon`
 
 ---
 
 ## 🚀 Usage & Reloading
+
+Use the theme helper to list installed GTK themes or choose one consistently
+across GTK 3, GTK 4, XSettings, desktop color preference, and Zalux system mode:
+
+```bash
+~/.config/bspwm/scripts/Helper-ThemeChange --theme-list
+~/.config/bspwm/scripts/Helper-ThemeChange --theme-choose
+~/.config/bspwm/scripts/Helper-ThemeChange --theme-choose WhiteSur-Dark
+```
+
+Only themes with both GTK 3 and GTK 4 styles are selectable. Themes installed
+under `~/.themes/`, `~/.local/share/themes/`, `/usr/local/share/themes/`, or
+`/usr/share/themes/` are discovered automatically.
 
 1. **Restart bspwm**:
    ```bash

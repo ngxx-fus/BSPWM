@@ -1,0 +1,331 @@
+#!/usr/bin/env bash
+
+set -Eeuo pipefail
+
+HOME_DIR="$HOME"
+GTK3_SETTINGS="$HOME_DIR/.config/gtk-3.0/settings.ini"
+GTK4_SETTINGS="$HOME_DIR/.config/gtk-4.0/settings.ini"
+GTK4_CONFIG_DIR="$HOME_DIR/.config/gtk-4.0"
+XSETTINGS_CONFIG="$HOME_DIR/.xsettingsd"
+ZALUX_SETTINGS="$HOME_DIR/.local/share/me.zalo.lite.unofficial/shell-settings.json"
+ROFI_THEME="$HOME_DIR/.config/bspwm/rofi/popup.rasi"
+
+THEME_ROOTS=(
+    "$HOME_DIR/.themes"
+    "$HOME_DIR/.local/share/themes"
+    "/usr/local/share/themes"
+    "/usr/share/themes"
+)
+
+declare -A THEME_PATHS=()
+declare -A THEME_SUPPORT=()
+
+error() {
+    printf 'Helper-ThemeChange: %s\n' "$*" >&2
+    exit 1
+}
+
+discover_themes() {
+    local root directory name gtk3 gtk4
+    shopt -s nullglob
+
+    for root in "${THEME_ROOTS[@]}"; do
+        [[ -d "$root" ]] || continue
+        for directory in "$root"/*; do
+            [[ -d "$directory" ]] || continue
+            name="${directory##*/}"
+            [[ "$name" != *$'\n'* && "$name" != *$'\t'* ]] || continue
+            [[ -v THEME_PATHS["$name"] ]] && continue
+
+            gtk3=0
+            gtk4=0
+            [[ -f "$directory/gtk-3.0/gtk.css" ]] && gtk3=1
+            [[ -f "$directory/gtk-4.0/gtk.css" ]] && gtk4=1
+            (( gtk3 || gtk4 )) || continue
+
+            THEME_PATHS["$name"]="$directory"
+            THEME_SUPPORT["$name"]="$gtk3$gtk4"
+        done
+    done
+}
+
+list_themes() {
+    local name support
+    printf 'Theme\tPath\tGTK support\n'
+    while IFS= read -r name; do
+        support="${THEME_SUPPORT[$name]}"
+        case "$support" in
+            11) support="GTK 3 + GTK 4" ;;
+            10) support="GTK 3 only" ;;
+            01) support="GTK 4 only" ;;
+        esac
+        printf '%s\t%s\t%s\n' "$name" "${THEME_PATHS[$name]}" "$support"
+    done < <(printf '%s\n' "${!THEME_PATHS[@]}" | LC_ALL=C sort -f)
+}
+
+is_compatible_theme() {
+    [[ "${THEME_SUPPORT[$1]:-}" == "11" ]]
+}
+
+choose_theme() {
+    local requested="${1:-}"
+    local name label selected status
+    local -a names=()
+    local -A labels=()
+
+    if [[ -n "$requested" ]]; then
+        is_compatible_theme "$requested" ||
+            error "'$requested' does not have both GTK 3 and GTK 4 styles; run --theme-list."
+        printf '%s\n' "$requested"
+        return 0
+    fi
+
+    command -v rofi >/dev/null 2>&1 || error "rofi is required for interactive theme selection."
+    while IFS= read -r name; do
+        is_compatible_theme "$name" && names+=("$name")
+    done < <(printf '%s\n' "${!THEME_PATHS[@]}" | LC_ALL=C sort -f)
+    ((${#names[@]} > 0)) || error "No installed theme supports both GTK 3 and GTK 4."
+
+    for name in "${names[@]}"; do
+        label="$name  [${THEME_PATHS[$name]}]"
+        labels["$label"]="$name"
+    done
+
+    local -a rofi_args=(-dmenu -i -no-custom -format s -p "System GTK Theme")
+    [[ -f "$ROFI_THEME" ]] && rofi_args+=(-theme "$ROFI_THEME")
+
+    set +e
+    selected=$(printf '%s\n' "${!labels[@]}" | LC_ALL=C sort -f | rofi "${rofi_args[@]}")
+    status=$?
+    set -e
+    [[ $status -eq 1 ]] && exit 0
+    [[ $status -eq 0 ]] || error "rofi failed with exit code $status."
+    [[ -n "${labels[$selected]:-}" ]] || error "rofi returned an unknown theme selection."
+    printf '%s\n' "${labels[$selected]}"
+}
+
+escape_sed_replacement() {
+    local value="$1"
+    value="${value//\\/\\\\}"
+    value="${value//&/\\&}"
+    value="${value//|/\\|}"
+    printf '%s' "$value"
+}
+
+set_ini_value() {
+    local file="$1" key="$2" value="$3" escaped
+    escaped="$(escape_sed_replacement "$value")"
+    mkdir -p "$(dirname "$file")"
+    if [[ ! -f "$file" ]]; then
+        printf '[Settings]\n' > "$file"
+    fi
+
+    if grep -qE "^${key}=" "$file"; then
+        sed -i "s|^${key}=.*|${key}=${escaped}|" "$file"
+    else
+        printf '%s=%s\n' "$key" "$value" >> "$file"
+    fi
+}
+
+is_managed_theme_path() {
+    local path="$1" root
+    for root in "${THEME_ROOTS[@]}"; do
+        [[ "$path" == "$root/"* ]] && return 0
+    done
+    return 1
+}
+
+sync_gtk4_assets() {
+    local theme_path="$1" asset source destination target
+    local -a assets=(gtk.css gtk-dark.css assets)
+
+    mkdir -p "$GTK4_CONFIG_DIR"
+
+    for asset in "${assets[@]}"; do
+        source="$theme_path/gtk-4.0/$asset"
+        destination="$GTK4_CONFIG_DIR/$asset"
+        [[ -e "$destination" && ! -L "$destination" ]] &&
+            error "Refusing to overwrite user-managed GTK 4 file: $destination"
+        if [[ -L "$destination" ]]; then
+            target="$(readlink -f "$destination" 2>/dev/null || readlink "$destination")"
+            if [[ "$target" != "$source" ]] && ! is_managed_theme_path "$target"; then
+                error "Refusing to replace custom GTK 4 symlink: $destination -> $target"
+            fi
+        fi
+    done
+
+    for asset in "${assets[@]}"; do
+        source="$theme_path/gtk-4.0/$asset"
+        destination="$GTK4_CONFIG_DIR/$asset"
+        if [[ -e "$source" ]]; then
+            ln -sfn "$source" "$destination"
+        elif [[ -L "$destination" ]]; then
+            target="$(readlink -f "$destination" 2>/dev/null || readlink "$destination")"
+            is_managed_theme_path "$target" && rm -- "$destination"
+        fi
+    done
+}
+
+set_xsetting() {
+    local key="$1" value="$2" escaped
+    escaped="$(escape_sed_replacement "$value")"
+    escaped="${escaped//\"/\\\"}"
+    mkdir -p "$(dirname "$XSETTINGS_CONFIG")"
+    [[ -f "$XSETTINGS_CONFIG" ]] || : > "$XSETTINGS_CONFIG"
+
+    if grep -qE "^${key}[[:space:]]" "$XSETTINGS_CONFIG"; then
+        if [[ "$key" == "Net/ThemeName" ]]; then
+            sed -i "s|^${key}[[:space:]].*|${key} \"${escaped}\"|" "$XSETTINGS_CONFIG"
+        else
+            sed -i "s|^${key}[[:space:]].*|${key} ${value}|" "$XSETTINGS_CONFIG"
+        fi
+    elif [[ "$key" == "Net/ThemeName" ]]; then
+        printf '%s "%s"\n' "$key" "$escaped" >> "$XSETTINGS_CONFIG"
+    else
+        printf '%s %s\n' "$key" "$value" >> "$XSETTINGS_CONFIG"
+    fi
+}
+
+set_zalux_to_system() {
+    [[ -f "$ZALUX_SETTINGS" ]] || return 0
+
+    local temporary
+    temporary="$(mktemp "${ZALUX_SETTINGS}.XXXXXX")"
+    if ! awk '
+        /^[[:space:]]*"theme"[[:space:]]*:/ {
+            sub(/:[[:space:]]*"[^"]*"/, ": \"system\"")
+            found = 1
+        }
+        { print }
+        END { if (!found) exit 1 }
+    ' "$ZALUX_SETTINGS" > "$temporary"; then
+        rm -f -- "$temporary"
+        error "Could not update the theme field in $ZALUX_SETTINGS."
+    fi
+    chmod --reference="$ZALUX_SETTINGS" "$temporary"
+    mv -f -- "$temporary" "$ZALUX_SETTINGS"
+}
+
+restart_xsettingsd() {
+    local display="${DISPLAY:-}" pid process_display attempt running
+    command -v xsettingsd >/dev/null 2>&1 || error "xsettingsd is required to update GTK 3 applications."
+    command -v pgrep >/dev/null 2>&1 || error "pgrep is required to safely restart xsettingsd."
+    [[ -n "$display" ]] || error "Run this helper from an active X11/BSPWM session."
+
+    while IFS= read -r pid; do
+        [[ -r "/proc/$pid/environ" ]] || continue
+        process_display="$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DISPLAY=//p')"
+        [[ "$process_display" == "$display" ]] && kill "$pid"
+    done < <(pgrep -u "$UID" -x xsettingsd || true)
+
+    for ((attempt = 0; attempt < 40; attempt++)); do
+        running=0
+        while IFS= read -r pid; do
+            [[ -r "/proc/$pid/environ" ]] || continue
+            process_display="$(tr '\0' '\n' < "/proc/$pid/environ" | sed -n 's/^DISPLAY=//p')"
+            if [[ "$process_display" == "$display" ]]; then
+                running=1
+                break
+            fi
+        done < <(pgrep -u "$UID" -x xsettingsd || true)
+        ((running == 0)) && break
+        sleep 0.05
+    done
+    ((running == 0)) || error "Timed out while restarting xsettingsd."
+
+    xsettingsd --config "$XSETTINGS_CONFIG" >/dev/null 2>&1 &
+    pid=$!
+    sleep 0.15
+    kill -0 "$pid" 2>/dev/null || error "xsettingsd exited while starting with the updated configuration."
+}
+
+apply_theme() {
+    local name="$1" theme_path="$2" mode="$3"
+    local dark=0 color_scheme="prefer-light" gsettings
+
+    [[ -n "${DISPLAY:-}" ]] || error "Run this helper from an active X11/BSPWM session."
+    command -v gsettings >/dev/null 2>&1 || error "gsettings is required to synchronize desktop appearance."
+    [[ "$(gsettings writable org.gnome.desktop.interface gtk-theme)" == "true" ]] ||
+        error "gsettings key org.gnome.desktop.interface gtk-theme is not writable."
+    [[ "$(gsettings writable org.gnome.desktop.interface color-scheme)" == "true" ]] ||
+        error "gsettings key org.gnome.desktop.interface color-scheme is not writable."
+
+    if [[ "$mode" == "dark" ]]; then
+        dark=1
+        color_scheme="prefer-dark"
+    elif [[ "$mode" == "auto" ]]; then
+        case "${name,,}" in
+            *dark*|*night*|*noir*|*black*)
+                dark=1
+                color_scheme="prefer-dark"
+                ;;
+        esac
+    fi
+
+    sync_gtk4_assets "$theme_path"
+    set_ini_value "$GTK3_SETTINGS" "gtk-theme-name" "$name"
+    set_ini_value "$GTK3_SETTINGS" "gtk-application-prefer-dark-theme" "$dark"
+    set_ini_value "$GTK4_SETTINGS" "gtk-theme-name" "$name"
+    set_ini_value "$GTK4_SETTINGS" "gtk-application-prefer-dark-theme" "$dark"
+    set_xsetting "Net/ThemeName" "$name"
+    set_xsetting "Gtk/PreferDarkTheme" "$dark"
+    set_zalux_to_system
+
+    gsettings set org.gnome.desktop.interface gtk-theme "$name"
+    gsettings set org.gnome.desktop.interface color-scheme "$color_scheme"
+    restart_xsettingsd
+    printf 'Applied %s; desktop color scheme is %s.\n' "$name" "$color_scheme"
+}
+
+main() {
+    local action="choose" requested="" theme_name mode="auto" argument
+    while (($#)); do
+        argument="$1"
+        case "$argument" in
+            --theme-list)
+                action="list"
+                ;;
+            --theme-choose)
+                action="choose"
+                if (($# > 1)) && [[ "$2" != --* ]]; then
+                    requested="$2"
+                    shift
+                fi
+                ;;
+            --prefer-dark)
+                [[ "$mode" != "light" ]] || error "Choose only one appearance mode."
+                mode="dark"
+                ;;
+            --prefer-light)
+                [[ "$mode" != "dark" ]] || error "Choose only one appearance mode."
+                mode="light"
+                ;;
+            -h|--help)
+                cat <<'EOF'
+Usage:
+  Helper-ThemeChange --theme-list
+  Helper-ThemeChange --theme-choose [THEME] [--prefer-dark|--prefer-light]
+
+With no arguments, choose a GTK 3 + GTK 4 theme using Rofi.
+EOF
+                return 0
+                ;;
+            *)
+                error "Unknown argument: $argument"
+                ;;
+        esac
+        shift
+    done
+
+    discover_themes
+    if [[ "$action" == "list" ]]; then
+        list_themes
+        return 0
+    fi
+
+    theme_name="$(choose_theme "$requested")"
+    [[ -n "$theme_name" ]] || return 0
+    apply_theme "$theme_name" "${THEME_PATHS[$theme_name]}" "$mode"
+}
+
+main "$@"

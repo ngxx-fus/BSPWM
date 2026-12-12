@@ -1,4 +1,5 @@
-Net/ThemeName "WhiteSur-Dark-blue"
+Net/ThemeName "WhiteSur-Dark"
 Net/IconThemeName "WhiteSur-dark"
 Gtk/CursorThemeName "Adwaita"
 Gtk/FontName "Ubuntu Nerd Font 10"
+Gtk/PreferDarkTheme 1

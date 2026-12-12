@@ -1,0 +1,17 @@
+[hints]
+alphabet = "jfkdlsaurieowptyp"
+
+# 1. Clickable files and error locations (file:line:col) -> Open in VS Code
+[[hints.enabled]]
+regex = '(?:(?:\.?\/|\/|[a-zA-Z0-9_\.\-]+\/)+[a-zA-Z0-9_\.\-]+\.[a-zA-Z0-9_]+|[a-zA-Z0-9_\.\-]+\.[a-zA-Z0-9_]+)(?::\d+(?::\d+)?)?'
+post_processing = true
+command = { program = "code", args = ["-r", "-g"] }
+mouse = { enabled = true, mods = "Control" }
+
+# 2. Clickable Web URLs & OSC-8 Hyperlinks -> Open in Browser
+[[hints.enabled]]
+regex = '(https?|mailto|git|ssh|file)://[^\s]+'
+hyperlinks = true
+post_processing = true
+command = "xdg-open"
+mouse = { enabled = true, mods = "Control" }

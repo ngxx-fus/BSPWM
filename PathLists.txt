@@ -1,9 +1,12 @@
 # ==============================================================================
-# PathLists.txt - Managed Dotfiles & System Configurations for Void Linux
+# BackupLists.txt - BSPWM Desktop Configuration for Void Linux
 # ==============================================================================
 
-# User configurations ($HOME)
+# BSPWM, hotkeys, bars, menus, wallpaper and desktop helper scripts
 /home/fus/.config/bspwm/
+/home/fus/.config/OpenTabletDriver/settings.json
+
+# Desktop and session configuration
 /home/fus/.config/gtk-3.0/
 /home/fus/.config/fcitx5/
 /home/fus/.config/touchegg/
@@ -14,18 +17,45 @@
 /home/fus/.config/skippy-xd/
 /home/fus/.config/polybar/
 /home/fus/.config/dunst/
+/home/fus/.config/alacritty/
+/home/fus/.config/autostart/
+/home/fus/.config/mimeapps.list
+/home/fus/.config/dconf/
+/home/fus/.profile
+/home/fus/.zprofile
+/home/fus/.zshenv
 /home/fus/.zshrc
 /home/fus/.xinitrc
+/home/fus/.xprofile
 /home/fus/.xsettingsd
 /home/fus/.Xresources
-/home/fus/.icons/default/index.theme
+/home/fus/.icons/
+/home/fus/.themes/
+/home/fus/.local/share/icons/
+/home/fus/.local/share/applications/
 /home/fus/.fus/UserAlias.sh
 /home/fus/.fus/ShellUtils.sh
+/home/fus/.local/bin/arke
 /home/fus/.cargo/bin/xidlehook
+/home/fus/.mozilla/native-messaging-hosts/
 
-# System configurations & helper binaries (/etc, /usr)
+# System configuration customized for this desktop (restore with root permissions)
+/etc/X11/Xwrapper.config
 /etc/X11/xorg.conf.d/
 /etc/elogind/logind.conf
 /etc/acpi/
+/etc/udev/rules.d/
+/etc/polkit-1/rules.d/
+
+# Custom helper binaries invoked by bspwmrc
 /usr/local/bin/skippy-xd
 /usr/local/bin/betterlockscreen
+/usr/local/bin/otd-daemon
+
+# Reinstall package-managed programs (including Firefox) from a saved package list;
+# keep install instructions/source and versions for custom binaries too.
+# On Void Linux, record the manually installed package list with: xbps-query -m
+# Firefox profile directory ~/.mozilla/firefox/ is not present on this machine.
+# Optional, encrypted backup only (contains private keys):
+# /home/fus/.ssh/
+# /home/fus/.gnupg/

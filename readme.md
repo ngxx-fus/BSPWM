@@ -201,6 +201,9 @@ During interactive execution, each item prompts for confirmation:
 /home/fus/.config/bspwm/
 /home/fus/.config/gtk-3.0/
 /home/fus/.config/fcitx5/
+/home/fus/.config/pipewire/
+/home/fus/.config/wireplumber/
+/home/fus/.config/pulse/
 /home/fus/.config/touchegg/
 /home/fus/.config/Thunar/
 /home/fus/.config/xfce4/
@@ -355,6 +358,7 @@ Modifier Key: **`Super`** (Windows key).
   - `/etc/elogind/logind.conf` handles lid switch behavior (ignoring lid close on external displays).
 - **Audio & Media**:
   - Full PipeWire stack (`pipewire`, `wireplumber`, `pipewire-pulse`) managed cleanly via user runtime.
+  - User audio settings under `~/.config/pipewire/`, `~/.config/wireplumber/`, and `~/.config/pulse/` are included in `PathLists.txt` when present; audio recordings and runtime device state are not.
 - **Window Management & Hotkeys**:
   - `bspwm` arranges windows in a binary space partition tree.
   - `sxhkd` intercepts X11 keyboard events.

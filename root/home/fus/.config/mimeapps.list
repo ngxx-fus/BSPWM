@@ -13,6 +13,13 @@ x-scheme-handler/fdm=freedownloadmanager_fdm_up.desktop
 x-scheme-handler/magnet=freedownloadmanager_magnet_up.desktop
 application/x-bittorrent=freedownloadmanager_torrent.desktop
 inode/directory=arke.desktop
+image/jpeg=org.gnome.Shotwell-Viewer.desktop
+image/png=org.gnome.Shotwell-Viewer.desktop
+image/webp=org.gnome.Shotwell-Viewer.desktop
+image/gif=org.gnome.Shotwell-Viewer.desktop
+image/bmp=org.gnome.Shotwell-Viewer.desktop
+image/tiff=org.gnome.Shotwell-Viewer.desktop
+image/svg+xml=org.gnome.Shotwell-Viewer.desktop
 
 [Added Associations]
 x-scheme-handler/http=firefox.desktop;

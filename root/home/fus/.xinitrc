@@ -42,3 +42,11 @@ if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-run-session >/dev/null 
 else
     exec /usr/bin/bspwm
 fi
+
+# mkdir -p "$HOME/.local/state/x11"
+# LOGFILE="$HOME/.local/state/x11/session-$(date '+%Y%m%d-%H%M%S').log"
+# if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-run-session >/dev/null 2>&1; then
+#     exec /usr/bin/dbus-run-session /usr/bin/bspwm >>"$LOGFILE" 2>&1
+# else
+#     exec /usr/bin/bspwm >>"$LOGFILE" 2>&1
+# fi

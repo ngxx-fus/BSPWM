@@ -4,17 +4,17 @@
     {
       "Tablet": "XP-Pen Deco 640 (IT640)",
       "OutputMode": {
-        "Path": "OpenTabletDriver.Desktop.Output.AbsoluteMode",
+        "Path": "OpenTabletDriver.Desktop.Output.LinuxArtistMode",
         "Settings": [],
         "Enable": true
       },
       "Filters": [],
       "AbsoluteModeSettings": {
         "Display": {
-          "Width": 960.0,
-          "Height": 540.0,
-          "X": 1441.6185,
-          "Y": 879.43994,
+          "Width": 1920.0,
+          "Height": 1080.0,
+          "X": 960.0,
+          "Y": 540.0,
           "Rotation": 0.0
         },
         "Tablet": {
@@ -22,7 +22,7 @@
           "Height": 89.99,
           "X": 79.995,
           "Y": 44.995,
-          "Rotation": 0.0
+          "Rotation": 180.0
         },
         "EnableClipping": true,
         "EnableAreaLimiting": false,
@@ -86,8 +86,26 @@
           null,
           null,
           null,
-          null,
-          null
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [
+              {
+                "Property": "Keys",
+                "Value": "Control+Equal"
+              }
+            ],
+            "Enable": true
+          },
+          {
+            "Path": "OpenTabletDriver.Desktop.Binding.MultiKeyBinding",
+            "Settings": [
+              {
+                "Property": "Keys",
+                "Value": "Control+Minus"
+              }
+            ],
+            "Enable": true
+          }
         ],
         "MouseButtons": [],
         "MouseScrollUp": null,

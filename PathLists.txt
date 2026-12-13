@@ -9,6 +9,9 @@
 # Desktop and session configuration
 /home/fus/.config/gtk-3.0/
 /home/fus/.config/fcitx5/
+/home/fus/.config/pipewire/
+/home/fus/.config/wireplumber/
+/home/fus/.config/pulse/
 /home/fus/.config/touchegg/
 /home/fus/.config/Thunar/
 /home/fus/.config/xfce4/

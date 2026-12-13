@@ -20,6 +20,9 @@ DIR_ROOT="${SCRIPT_DIR}/root"
 
 CONFIRM_ALL=0
 DRY_RUN=0
+MAX_FILE_SIZE_BYTES=$((90 * 1024 * 1024))
+MAX_FILE_SIZE_RSYNC="90m"
+MAX_FILE_SIZE_FIND="90M"
 
 # CLI OPTIONS #################################################
 PrintUsage() {
@@ -109,6 +112,64 @@ PruneUnwantedArtifacts() {
     fi
 }
 
+ReportOversizedFiles() {
+    local source_dir="$1"
+    local use_sudo="$2"
+    local oversized_file
+    local find_args=("$source_dir" -type f -size "+${MAX_FILE_SIZE_FIND}" -print0)
+
+    while IFS= read -r -d '' oversized_file; do
+        echo "[!] Omitting file over 90 MiB: ${oversized_file}"
+        oversized_files=$((oversized_files + 1))
+    done < <(
+        if [ "$use_sudo" -eq 1 ]; then
+            sudo find "${find_args[@]}"
+        else
+            find "${find_args[@]}"
+        fi
+    )
+}
+
+CopyDirectoryWithoutOversizedFiles() {
+    local source_dir="$1"
+    local destination_dir="$2"
+    local use_sudo="$3"
+
+    if [ "$use_sudo" -eq 1 ]; then
+        sudo bash -c '
+            set -o pipefail
+            cd -- "$1" &&
+                find . -mindepth 1 \( -type f -size "+${MAX_FILE_SIZE_FIND}" -prune \) -o -print0 |
+                tar --null -T - -cf -
+        ' _ "$source_dir" | sudo tar -xpf - -C "$destination_dir"
+    else
+        (
+            cd -- "$source_dir" &&
+                find . -mindepth 1 \( -type f -size "+${MAX_FILE_SIZE_FIND}" -prune \) -o -print0 |
+                tar --null -T - -cf -
+        ) | tar -xpf - -C "$destination_dir"
+    fi
+}
+
+PruneOversizedBackupFiles() {
+    local target_dir="$1"
+    local oversized_file
+
+    if [ -d "$target_dir" ]; then
+        while IFS= read -r -d '' oversized_file; do
+            echo "[!] Removing oversized file already in backup: ${oversized_file}"
+            rm -f -- "$oversized_file" || return 1
+        done < <(find "$target_dir" -type f -size "+${MAX_FILE_SIZE_FIND}" -print0)
+    elif [ -f "$target_dir" ] && [ ! -L "$target_dir" ]; then
+        local target_size
+        target_size="$(stat -c '%s' -- "$target_dir")" || return 1
+        if [ "$target_size" -gt "$MAX_FILE_SIZE_BYTES" ]; then
+            echo "[!] Removing oversized file already in backup: ${target_dir}"
+            rm -f -- "$target_dir" || return 1
+        fi
+    fi
+}
+
 # PRE-FLIGHT CHECKS ###########################################
 
 if [ ! -f "$LIST_PATHS" ]; then
@@ -164,6 +225,7 @@ total_items=0
 copied_items=0
 skipped_items=0
 failed_items=0
+oversized_files=0
 
 while IFS= read -r raw_line || [ -n "$raw_line" ]; do
     # Strip carriage return and trim leading/trailing whitespace
@@ -217,6 +279,27 @@ while IFS= read -r raw_line || [ -n "$raw_line" ]; do
     echo "Source [${target_type}] : ${src_local_path}"
     echo "Target [${target_type}] : ${dest_repo_path}"
 
+    source_needs_sudo=0
+    if [ ! -r "$src_local_path" ]; then
+        source_needs_sudo=1
+    fi
+    if [ "$is_dir" -eq 0 ] && [ -f "$src_local_path" ] && [ ! -L "$src_local_path" ]; then
+        source_size="$(stat -c '%s' -- "$src_local_path")" || {
+            echo "[-] Failed to determine file size: ${src_local_path}"
+            failed_items=$((failed_items + 1))
+            continue
+        }
+        if [ "$source_size" -gt "$MAX_FILE_SIZE_BYTES" ]; then
+            echo "[!] Omitting file over 90 MiB: ${src_local_path}"
+            oversized_files=$((oversized_files + 1))
+            if [ "$DRY_RUN" -eq 0 ]; then
+                PruneOversizedBackupFiles "$dest_repo_path" || failed_items=$((failed_items + 1))
+            fi
+            skipped_items=$((skipped_items + 1))
+            continue
+        fi
+    fi
+
     do_copy=0
 
     if [ $CONFIRM_ALL -eq 1 ]; then
@@ -249,6 +332,10 @@ while IFS= read -r raw_line || [ -n "$raw_line" ]; do
     fi
 
     if [ $do_copy -eq 1 ]; then
+        if [ "$is_dir" -eq 1 ]; then
+            ReportOversizedFiles "$src_local_path" "$source_needs_sudo"
+        fi
+
         if [ "$DRY_RUN" -eq 1 ]; then
             echo "[DRY-RUN] Would backup: ${src_local_path} -> ${dest_repo_path}"
             copied_items=$((copied_items + 1))
@@ -265,6 +352,7 @@ while IFS= read -r raw_line || [ -n "$raw_line" ]; do
             mkdir -p "$dest_repo_path"
             if command -v rsync >/dev/null 2>&1; then
                 RSYNC_EXCLUDES=(
+                    --max-size="$MAX_FILE_SIZE_RSYNC"
                     --exclude="*.lock"
                     --exclude=".*.lock"
                     --exclude="copyq_tab_*.dat"
@@ -279,14 +367,13 @@ while IFS= read -r raw_line || [ -n "$raw_line" ]; do
                     sudo chown -R "${USER}:${USER}" "$dest_repo_path" 2>/dev/null || true
                 fi
             else
-                if [ -r "$src_local_path" ]; then
-                    cp -avT "$src_local_path" "$dest_repo_path" || copy_success=0
-                else
-                    sudo cp -avT "$src_local_path" "$dest_repo_path" || copy_success=0
+                CopyDirectoryWithoutOversizedFiles "$src_local_path" "$dest_repo_path" "$source_needs_sudo" || copy_success=0
+                if [ "$source_needs_sudo" -eq 1 ]; then
                     sudo chown -R "${USER}:${USER}" "$dest_repo_path" 2>/dev/null || true
                 fi
                 PruneUnwantedArtifacts "$dest_repo_path"
             fi
+            PruneOversizedBackupFiles "$dest_repo_path" || copy_success=0
         else
             if [ -r "$src_local_path" ]; then
                 cp -avf "$src_local_path" "$dest_repo_path" || copy_success=0
@@ -331,6 +418,7 @@ echo " Backup Summary:"
 echo "   Total processed : ${total_items}"
 echo "   Copied          : ${copied_items}"
 echo "   Skipped         : ${skipped_items}"
+echo "   Oversized files omitted (>90 MiB): ${oversized_files}"
 if [ $failed_items -gt 0 ]; then
     echo "   Failed          : ${failed_items}"
 fi

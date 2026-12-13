@@ -148,6 +148,7 @@ Use `CopyFromLocal.sh` when you have customized local configurations and want to
 
 **Key Features in `CopyFromLocal.sh`:**
 - **Automatic Package Manifest Export:** Dumps all manually installed packages via `xbps-query -m > PackagesManual.txt` on every backup run, ensuring your package dependencies remain perfectly synced with your dotfiles.
+- **GitHub File-Size Guard:** Omits individual files larger than 90 MiB from backups and removes oversized copies already under synchronized paths; source files are never changed.
 - **Auto-pruning:** Automatically skips or prunes runtime lockfiles (`*.lock`, `.*.lock`), transient CopyQ clipboard databases (`copyq_tab_*.dat`), and window geometry states so runtime junk never enters version control.
 - **Permission Normalization:** Automatically adjusts ownership of system files in `root/` to your current user so `git status`, `git diff`, and `git commit` run smoothly without requiring `sudo`.
 - **Dynamic Sudo Check:** Probes file readability first and only asks for `sudo` elevation if a file or directory is truly restricted.

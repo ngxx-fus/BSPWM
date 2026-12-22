@@ -1,6 +1,5 @@
 #!/bin/zsh
 
-set -e
 setopt EXTENDED_GLOB
 
 # CONFIG ######################################################
@@ -8,24 +7,33 @@ setopt EXTENDED_GLOB
 # Lockfile management to prevent concurrent executions
 PID_FILE="/tmp/background_slideshow.pid"
 
-NO_LOCKSCREEN_RENDER=$1
+NO_LOCKSCREEN_RENDER="${1:-0}"
+
+# Recursively terminate a process and all of its descendants (e.g. subshell -> betterlockscreen -> magick)
+kill_tree() {
+    local target_pid="$1"
+    [[ -n "$target_pid" ]] || return 0
+    local child
+    for child in $(pgrep -P "$target_pid" 2>/dev/null); do
+        kill_tree "$child"
+    done
+    kill "$target_pid" 2>/dev/null || true
+}
 
 # Terminate existing instance(s) if already running
 if [[ -f "$PID_FILE" ]]; then
     old_pid=$(cat "$PID_FILE" 2>/dev/null)
-    if [[ -n "$old_pid" ]] && kill -0 "$old_pid" 2>/dev/null; then
+    if [[ -n "$old_pid" && "$old_pid" != "$$" ]] && kill -0 "$old_pid" 2>/dev/null; then
         echo "[*] Killing previous background process (${old_pid})..."
-        pkill -P "$old_pid" 2>/dev/null || true
-        kill "$old_pid" 2>/dev/null || true
+        kill_tree "$old_pid"
     fi
     rm -f "$PID_FILE"
 fi
 
 # Also clean up any leaked/orphaned Service-Background instances whose PID_FILE was lost
-for pid in $(pgrep -f "/scripts/Service-Background" 2>/dev/null); do
+for pid in $(pgrep -f '(^|/)Service-Background([[:space:]]|$)' 2>/dev/null); do
     if [[ "$pid" != "$$" && "$pid" != "$PPID" ]]; then
-        pkill -P "$pid" 2>/dev/null || true
-        kill "$pid" 2>/dev/null || true
+        kill_tree "$pid"
     fi
 done
 
@@ -34,11 +42,13 @@ echo "$$" > "$PID_FILE"
 
 SLEEP_PID=""
 RENDER_PID=""
+TMP_RENDER_DIR=""
 
 cleanup() {
-    [[ -n "$SLEEP_PID" ]] && kill "$SLEEP_PID" 2>/dev/null || true
-    [[ -n "$RENDER_PID" ]] && kill "$RENDER_PID" 2>/dev/null || true
-    pkill -P "$$" 2>/dev/null || true
+    trap - INT TERM EXIT
+    [[ -n "$SLEEP_PID" ]] && kill_tree "$SLEEP_PID"
+    [[ -n "$RENDER_PID" ]] && kill_tree "$RENDER_PID"
+    [[ -n "$TMP_RENDER_DIR" && -d "$TMP_RENDER_DIR" ]] && rm -rf "$TMP_RENDER_DIR"
     if [[ -f "$PID_FILE" ]] && [[ "$(cat "$PID_FILE" 2>/dev/null)" == "$$" ]]; then
         rm -f "$PID_FILE"
     fi
@@ -90,36 +100,64 @@ SetWallpaper() {
     fi
 
     # 1. Apply wallpaper FIRST while GPU/CPU/X11 are idle (avoid concurrent contention)
-    /usr/bin/feh --no-fehbg --bg-fill "$target_img"
+    if ! /usr/bin/feh --no-fehbg --bg-fill "$target_img"; then
+        echo "[-] Warning: feh failed to apply wallpaper (X11/RandR busy?): ${target_img}"
+        return 1
+    fi
     echo "[+] Applied wallpaper: ${target_img}"
 
     # 2. Check if lockscreen rendering is enabled (defaulting to 0 if unset)
-    if [ "${NO_LOCKSCREEN_RENDER:-0}" -ne 1 ]; then
-        local cache_tag="/tmp/last_betterlockscreen_img"
-        if [[ -f "$cache_tag" ]] && [[ "$(cat "$cache_tag" 2>/dev/null)" == "$target_img" ]]; then
-            echo "[=] Lockscreen cache already up to date for: ${target_img}"
-        else
-            # Cancel any previous unfinished lockscreen render job
-            if [[ -n "$RENDER_PID" ]] && kill -0 "$RENDER_PID" 2>/dev/null; then
-                pkill -P "$RENDER_PID" 2>/dev/null || true
-                kill "$RENDER_PID" 2>/dev/null || true
-            fi
+    if [[ "${NO_LOCKSCREEN_RENDER:-0}" != "1" ]]; then
+        local bls_base="${XDG_CACHE_HOME:-$HOME/.cache}/betterlockscreen"
+        local bls_cur_dir="${bls_base}/current"
+        local bls_slides_dir="${bls_base}/slides"
+        mkdir -p "$bls_cur_dir" "$bls_slides_dir"
 
-            # Render ONLY 'blur' effect (skipping 5 unused effects), with OpenCL disabled
-            # (MAGICK_OCL_DEVICE=OFF prevents Intel iGPU stalls/black flashes in picom/Xorg)
-            # and low CPU/IO priority so GUI remains completely smooth.
+        # Key cache by image path + mtime/size + active monitor layout so resolution switches stay accurate
+        local mon_sig img_sig cache_key cached_blur
+        mon_sig=$(xrandr --listactivemonitors 2>/dev/null | tr '\n' ';')
+        img_sig=$(stat -c '%Y:%s' "$target_img" 2>/dev/null || echo "0")
+        cache_key=$(printf '%s|%s|%s' "$target_img" "$img_sig" "$mon_sig" | sha1sum | awk '{print $1}')
+        cached_blur="${bls_slides_dir}/${cache_key}_lock_blur.png"
+
+        # Cancel any previous unfinished lockscreen render job
+        if [[ -n "$RENDER_PID" ]] && kill -0 "$RENDER_PID" 2>/dev/null; then
+            kill_tree "$RENDER_PID"
+            wait "$RENDER_PID" 2>/dev/null || true
+            RENDER_PID=""
+        fi
+        [[ -n "$TMP_RENDER_DIR" && -d "$TMP_RENDER_DIR" ]] && rm -rf "$TMP_RENDER_DIR"
+
+        if [[ -s "$cached_blur" ]]; then
+            # Atomic swap: i3lock never sees a missing or half-written lock_blur.png
+            cp -f "$cached_blur" "${bls_cur_dir}/.lock_blur.tmp.$$" && \
+                mv -f "${bls_cur_dir}/.lock_blur.tmp.$$" "${bls_cur_dir}/lock_blur.png"
+            echo "[=] Switched cached lockscreen atomically: ${target_img}"
+        else
+            # Render in isolated temp XDG_CACHE_HOME so betterlockscreen's purge_cache
+            # never deletes ~/.cache/betterlockscreen/current/lock_blur.png mid-lock
+            TMP_RENDER_DIR="/tmp/bls_render_$$"
+            local tmp_dir="$TMP_RENDER_DIR"
             (
-                MAGICK_OCL_DEVICE=OFF MAGICK_THREAD_LIMIT=2 \
-                    nice -n 19 /usr/local/bin/betterlockscreen -u "$target_img" --fx blur > /dev/null 2>&1
-                echo "$target_img" > "$cache_tag"
-                echo "[+] Applied blur-lockscreen: ${target_img}"
+                rm -rf "$tmp_dir"
+                mkdir -p "$tmp_dir"
+                if XDG_CACHE_HOME="$tmp_dir" MAGICK_OCL_DEVICE=OFF MAGICK_THREAD_LIMIT=2 \
+                    nice -n 19 /usr/local/bin/betterlockscreen -u "$target_img" --fx blur > /dev/null 2>&1 \
+                    && [[ -s "${tmp_dir}/betterlockscreen/current/lock_blur.png" ]]; then
+                    cp -f "${tmp_dir}/betterlockscreen/current/lock_blur.png" "${cached_blur}.tmp.$$" && \
+                        mv -f "${cached_blur}.tmp.$$" "$cached_blur"
+                    cp -f "$cached_blur" "${bls_cur_dir}/.lock_blur.tmp.$$" && \
+                        mv -f "${bls_cur_dir}/.lock_blur.tmp.$$" "${bls_cur_dir}/lock_blur.png"
+                    echo "[+] Rendered and cached blur-lockscreen: ${target_img}"
+                fi
+                rm -rf "$tmp_dir"
             ) &
             RENDER_PID=$!
         fi
     fi
 
     # No lock screen render is only able to skip one time
-    unset NO_LOCKSCREEN_RENDER
+    NO_LOCKSCREEN_RENDER=0
 
     # Return success
     return 0

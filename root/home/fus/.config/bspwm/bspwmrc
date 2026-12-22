@@ -1,5 +1,8 @@
 #!/bin/zsh
 
+# Prevent zsh from lowering priority (nice +5) of background daemons like sxhkd and fcitx5
+unsetopt BG_NICE
+
 # Set environment variables for input method & smooth gestures
 export GTK_IM_MODULE=fcitx
 export QT_IM_MODULE=fcitx
